@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星之卡比 圖片・注音・國字 練習系統 (1,000單字版)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --kirby-pink: #ff85b3;
+      --kirby-pink-dark: #f04e8c;
+      --kirby-pink-light: #ffeaf2;
+      --kirby-sky: #6bcbff;
+      --kirby-sky-light: #dff4ff;
+      --kirby-yellow: #ffd93d;
+      --kirby-cream: #fff9f2;
+      --kirby-red: #d92662;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+      background: linear-gradient(180deg, #a2d2ff 0%, #ffeaf2 52%, #fff5f8 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #4a2c3a;
+    }
+
+    /* 夢幻浮動動畫 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes floatSide {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(18px); }
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.85) rotate(0deg); }
+      50% { opacity: 1; transform: scale(1.15) rotate(18deg); }
+    }
+    @keyframes bouncePop {
+      0% { transform: scale(0.92); opacity: 0; }
+      60% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes shimmer {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    .animate-float { animation: floatSlow 3.6s ease-in-out infinite; }
+    .animate-float-delay { animation: floatSlow 4.2s ease-in-out infinite 1s; }
+    .animate-cloud { animation: floatSide 10s ease-in-out infinite; }
+    .animate-twinkle { animation: twinkle 2.8s ease-in-out infinite; }
+    .animate-pop { animation: bouncePop 0.35s ease-out forwards; }
+
+    /* Q彈立體卡片與按鈕 */
+    .kirby-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 3px solid #ffd1e3;
+      border-radius: 2rem;
+      box-shadow: 0 10px 0 rgba(255, 133, 179, 0.25), 0 18px 32px rgba(240, 78, 140, 0.12);
+    }
+
+    .kirby-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .kirby-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.015);
+    }
+    .kirby-btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.985);
+    }
+
+    .warp-progress-bar {
+      background: linear-gradient(90deg, #ff85b3, #ffd93d, #6bcbff, #ff85b3);
+      background-size: 200% 100%;
+      animation: shimmer 3s linear infinite;
+    }
+
+    /* 台灣國小課本標準右側直式注音排版 */
+    .zhuyin-word {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4em;
+    }
+    .zy-char-block {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .zy-hanzi {
+      font-weight: 900;
+      color: #3d2230;
+      line-height: 1.05;
+    }
+    .zy-ruby {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-left: 0.16em;
+      font-weight: 700;
+      color: #4a2c3a;
+      line-height: 1;
+      position: relative;
+    }
+    .zy-ruby-only {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: #4a2c3a;
+      line-height: 1;
+      position: relative;
+      padding: 0.15em 0.42em 0.1em 0.18em;
+    }
+    .zy-sym-row {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.56em;
+      line-height: 1.06;
+      min-width: 1em;
+    }
+    .zy-ruby-only .zy-sym-row {
+      font-size: 1em;
+      line-height: 1.08;
+    }
+    .zy-tone {
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #e62e6b;
+      font-size: 0.9em;
+      font-weight: 900;
+      margin-left: -0.05em;
+      line-height: 1;
+    }
+    .zy-neutral-dot {
+      color: #e62e6b;
+      font-size: 0.5em;
+      font-weight: 900;
+      line-height: 0.6;
+      margin-bottom: 0.12em;
+    }
+    .zy-ruby-only .zy-neutral-dot {
+      font-size: 0.85em;
+      margin-bottom: 0.08em;
+    }
+
+    /* 背景雲朵與裝飾 */
+    .bg-deco {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body class="relative">
+
+  <!-- 背景夢幻雲朵、星星與迷你卡比氣球 -->
+  <div class="bg-deco">
+    <!-- 左上迷你卡比氣球 -->
+    <svg class="absolute top-12 left-4 w-20 h-20 opacity-30 animate-float" viewBox="0 0 120 120">
+      <ellipse cx="42" cy="100" rx="18" ry="11" fill="#d92662"/>
+      <ellipse cx="78" cy="100" rx="18" ry="11" fill="#d92662"/>
+      <circle cx="22" cy="58" r="14" fill="#ff9ec2"/>
+      <circle cx="98" cy="58" r="14" fill="#ff9ec2"/>
+      <circle cx="60" cy="60" r="42" fill="#ffa8cb"/>
+      <ellipse cx="46" cy="50" rx="5.5" ry="11" fill="#2c1654"/>
+      <ellipse cx="74" cy="50" rx="5.5" ry="11" fill="#2c1654"/>
+      <ellipse cx="46" cy="45" rx="3" ry="4.5" fill="#ffffff"/>
+      <ellipse cx="74" cy="45" rx="3" ry="4.5" fill="#ffffff"/>
+      <ellipse cx="34" cy="63" rx="8" ry="4.5" fill="#ff5c93" opacity="0.65"/>
+      <ellipse cx="86" cy="63" rx="8" ry="4.5" fill="#ff5c93" opacity="0.65"/>
+      <path d="M54 66 Q60 72 66 66" stroke="#b32453" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+    <!-- 右下迷你卡比氣球 -->
+    <svg class="absolute bottom-8 right-6 w-24 h-24 opacity-25 animate-float-delay" viewBox="0 0 120 120">
+      <ellipse cx="42" cy="100" rx="18" ry="11" fill="#d92662"/>
+      <ellipse cx="78" cy="100" rx="18" ry="11" fill="#d92662"/>
+      <circle cx="22" cy="58" r="14" fill="#ff9ec2"/>
+      <circle cx="98" cy="58" r="14" fill="#ff9ec2"/>
+      <circle cx="60" cy="60" r="42" fill="#ffa8cb"/>
+      <ellipse cx="46" cy="50" rx="5.5" ry="11" fill="#2c1654"/>
+      <ellipse cx="74" cy="50" rx="5.5" ry="11" fill="#2c1654"/>
+      <ellipse cx="46" cy="45" rx="3" ry="4.5" fill="#ffffff"/>
+      <ellipse cx="74" cy="45" rx="3" ry="4.5" fill="#ffffff"/>
+      <ellipse cx="34" cy="63" rx="8" ry="4.5" fill="#ff5c93" opacity="0.65"/>
+      <ellipse cx="86" cy="63" rx="8" ry="4.5" fill="#ff5c93" opacity="0.65"/>
+      <path d="M54 66 Q60 72 66 66" stroke="#b32453" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+    <!-- 雲朵 -->
+    <div class="absolute top-20 right-10 w-36 h-12 bg-white/70 rounded-full blur-[1px] animate-cloud"></div>
+    <div class="absolute top-64 left-8 w-28 h-10 bg-white/60 rounded-full blur-[1px] animate-cloud" style="animation-delay:2s;"></div>
+    <!-- 閃亮星星 -->
+    <div class="absolute top-24 left-1/4 text-2xl animate-twinkle">⭐</div>
+    <div class="absolute top-40 right-1/4 text-xl animate-twinkle" style="animation-delay:1.1s;">✨</div>
+    <div class="absolute bottom-24 left-12 text-2xl animate-twinkle" style="animation-delay:0.6s;">🌟</div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="relative z-10 max-w-4xl mx-auto px-4 py-6 pb-16">
+
+    <!-- 頂部導覽列 -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <button onclick="showView('home')" class="flex items-center gap-2.5 bg-white/90 px-4 py-2 rounded-full border-2 border-pink-200 shadow-sm kirby-btn">
+        <span class="text-2xl">⭐</span>
+        <span class="font-black text-pink-600 text-lg tracking-wide">卡比注音樂園</span>
+      </button>
+
+      <nav class="flex flex-wrap items-center gap-2">
+        <button onclick="showView('home')" class="px-4 py-2 rounded-full bg-white/90 hover:bg-pink-100 text-pink-700 font-bold text-sm border-2 border-pink-200 shadow-sm kirby-btn">🏠 首頁</button>
+        <button onclick="showView('wrong')" class="px-4 py-2 rounded-full bg-white/90 hover:bg-rose-100 text-rose-600 font-bold text-sm border-2 border-rose-200 shadow-sm kirby-btn flex items-center gap-1.5">
+          <span>📕 錯題本</span>
+          <span id="nav-wrong-badge" class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="showView('history')" class="px-4 py-2 rounded-full bg-white/90 hover:bg-sky-100 text-sky-700 font-bold text-sm border-2 border-sky-200 shadow-sm kirby-btn">📈 作答歷程</button>
+      </nav>
+    </header>
+
+    <!-- ==================== 首頁視圖 ==================== -->
+    <section id="view-home" class="space-y-6 animate-pop">
+      <!-- Hero 大看板：飛行卡比 -->
+      <div class="kirby-card p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 bg-gradient-to-br from-white via-pink-50/90 to-sky-50/80">
+        <div class="text-center md:text-left space-y-2.5">
+          <div class="inline-flex items-center gap-2 bg-pink-100 text-pink-600 font-black text-xs px-3 py-1 rounded-full border border-pink-200">
+            <span>🌸 台灣國小課本標準直式注音</span>
+            <span class="bg-pink-500 text-white px-2 py-0.5 rounded-full" id="db-count-badge">1,000 單字</span>
+          </div>
+          <h1 class="text-3xl md:text-4xl font-black text-pink-600 tracking-tight">
+            圖片・注音・國字 練習系統
+          </h1>
+          <p class="text-sm md:text-base text-slate-600 font-medium">
+            每輪 <span class="text-pink-600 font-black">25 題</span> 三選一挑戰，預設自動跳下一題，支援錯題重練與趨勢圖表！
+          </p>
+        </div>
+
+        <!-- SVG 1: 搭乘傳送之星的飛行卡比 -->
+        <div class="shrink-0 animate-float">
+          <svg class="w-36 h-36 md:w-44 md:h-44 drop-shadow-md" viewBox="0 0 180 160">
+            <!-- 傳送之星 -->
+            <path d="M90 150 L72 118 L34 114 L62 94 L50 62 L84 78 L112 58 L108 92 L144 106 L108 118 Z" fill="#ffd93d" stroke="#f59e0b" stroke-width="4" stroke-linejoin="round" transform="translate(8,8)"/>
+            <path d="M84 128 L72 108 L48 106" stroke="#fff7ed" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.7"/>
+            <!-- 卡比身體 -->
+            <ellipse cx="70" cy="108" rx="16" ry="10" fill="#d92662" transform="rotate(-12 70 108)"/>
+            <ellipse cx="106" cy="108" rx="16" ry="10" fill="#d92662" transform="rotate(14 106 108)"/>
+            <circle cx="52" cy="70" r="13" fill="#ff9ec2"/>
+            <circle cx="126" cy="60" r="13" fill="#ff9ec2"/>
+            <circle cx="90" cy="72" r="38" fill="#ffa8cb" stroke="#f04e8c" stroke-width="2.5"/>
+            <!-- 眼睛與腮紅 -->
+            <ellipse cx="78" cy="64" rx="5" ry="10" fill="#2c1654"/>
+            <ellipse cx="102" cy="64" rx="5" ry="10" fill="#2c1654"/>
+            <ellipse cx="78" cy="59" rx="2.6" ry="4" fill="#ffffff"/>
+            <ellipse cx="102" cy="59" rx="2.6" ry="4" fill="#ffffff"/>
+            <ellipse cx="66" cy="75" rx="7.5" ry="4.2" fill="#ff5c93" opacity="0.75"/>
+            <ellipse cx="114" cy="75" rx="7.5" ry="4.2" fill="#ff5c93" opacity="0.75"/>
+            <path d="M83 78 Q90 88 97 78" stroke="#b32453" stroke-width="3" fill="#ff4d79" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 快速進入基本測驗（4 個獨立按鈕） -->
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 px-1">
+          <span class="text-xl">⚡</span>
+          <h2 class="text-lg font-black text-pink-700">快速進入基本測驗（25 題）</h2>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+          <button onclick="startQuickQuiz('icon2zy')" class="kirby-btn bg-gradient-to-b from-pink-400 to-pink-500 text-white rounded-3xl p-4 shadow-[0_6px_0_#d92662] border-2 border-pink-300 flex flex-col items-center gap-1.5 text-center">
+            <span class="text-3xl">🖼️ → ㄅ</span>
+            <span class="font-black text-base">圖示 → 注音</span>
+            <span class="text-xs bg-white/25 px-2.5 py-0.5 rounded-full">看圖選注音</span>
+          </button>
+
+          <button onclick="startQuickQuiz('zy2icon')" class="kirby-btn bg-gradient-to-b from-sky-400 to-sky-500 text-white rounded-3xl p-4 shadow-[0_6px_0_#0284c7] border-2 border-sky-300 flex flex-col items-center gap-1.5 text-center">
+            <span class="text-3xl">ㄅ → 🖼️</span>
+            <span class="font-black text-base">注音 → 圖示</span>
+            <span class="text-xs bg-white/25 px-2.5 py-0.5 rounded-full">讀注音選圖</span>
+          </button>
+
+          <button onclick="startQuickQuiz('char2zy')" class="kirby-btn bg-gradient-to-b from-amber-400 to-amber-500 text-white rounded-3xl p-4 shadow-[0_6px_0_#d97706] border-2 border-amber-300 flex flex-col items-center gap-1.5 text-center">
+            <span class="text-3xl">字 → ㄅ</span>
+            <span class="font-black text-base">國字 → 注音</span>
+            <span class="text-xs bg-white/25 px-2.5 py-0.5 rounded-full">看國字選注音</span>
+          </button>
+
+          <button onclick="startQuickQuiz('zy2char')" class="kirby-btn bg-gradient-to-b from-purple-400 to-purple-500 text-white rounded-3xl p-4 shadow-[0_6px_0_#7e22ce] border-2 border-purple-300 flex flex-col items-center gap-1.5 text-center">
+            <span class="text-3xl">ㄅ → 字</span>
+            <span class="font-black text-base">注音 → 國字</span>
+            <span class="text-xs bg-white/25 px-2.5 py-0.5 rounded-full">讀注音選國字</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 混合作答模式設定 -->
+      <div class="kirby-card p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🎛️</span>
+            <h2 class="text-lg font-black text-pink-700">自訂混合作答模式</h2>
+          </div>
+
+          <!-- 分類篩選 -->
+          <div class="flex items-center gap-2">
+            <label for="category-select" class="text-sm font-bold text-slate-600">出題分類：</label>
+            <select id="category-select" class="bg-pink-50 border-2 border-pink-200 rounded-xl px-3 py-1.5 text-sm font-bold text-pink-700 focus:outline-none focus:border-pink-400"></select>
+          </div>
+        </div>
+
+        <!-- 勾選題型 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <label class="flex items-center gap-2 bg-pink-50 border-2 border-pink-200 rounded-2xl px-3.5 py-3 cursor-pointer hover:bg-pink-100/70 transition">
+            <input type="checkbox" name="mix-type" value="icon2zy" checked class="w-4 h-4 accent-pink-500">
+            <span class="font-bold text-sm text-pink-800">圖示 → 注音</span>
+          </label>
+          <label class="flex items-center gap-2 bg-sky-50 border-2 border-sky-200 rounded-2xl px-3.5 py-3 cursor-pointer hover:bg-sky-100/70 transition">
+            <input type="checkbox" name="mix-type" value="zy2icon" checked class="w-4 h-4 accent-sky-500">
+            <span class="font-bold text-sm text-sky-800">注音 → 圖示</span>
+          </label>
+          <label class="flex items-center gap-2 bg-amber-50 border-2 border-amber-200 rounded-2xl px-3.5 py-3 cursor-pointer hover:bg-amber-100/70 transition">
+            <input type="checkbox" name="mix-type" value="char2zy" checked class="w-4 h-4 accent-amber-500">
+            <span class="font-bold text-sm text-amber-800">國字 → 注音</span>
+          </label>
+          <label class="flex items-center gap-2 bg-purple-50 border-2 border-purple-200 rounded-2xl px-3.5 py-3 cursor-pointer hover:bg-purple-100/70 transition">
+            <input type="checkbox" name="mix-type" value="zy2char" checked class="w-4 h-4 accent-purple-500">
+            <span class="font-bold text-sm text-purple-800">注音 → 國字</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-pink-100">
+          <!-- 自動跳題開關（預設開啟） -->
+          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="auto-next-checkbox" checked class="w-5 h-5 accent-pink-500 rounded">
+            <span class="text-sm font-bold text-slate-700">作答完成自動跳下一題（1.2 秒）</span>
+          </label>
+
+          <button onclick="startMixedQuiz()" class="kirby-btn bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 text-white font-black text-base px-8 py-3 rounded-full shadow-[0_6px_0_#be123c] border-2 border-pink-200">
+            🚀 開始混合作答（25 題）
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 測驗進行視圖 ==================== -->
+    <section id="view-quiz" class="hidden space-y-5 animate-pop">
+      <!-- 進度列與加油卡比 -->
+      <div class="kirby-card p-4 md:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
+          <div class="flex items-center gap-2">
+            <!-- SVG 2: 加油卡比 -->
+            <svg class="w-10 h-10 animate-float" viewBox="0 0 120 120">
+              <ellipse cx="42" cy="100" rx="18" ry="11" fill="#d92662"/>
+              <ellipse cx="78" cy="100" rx="18" ry="11" fill="#d92662"/>
+              <circle cx="22" cy="48" r="13" fill="#ff9ec2"/>
+              <circle cx="98" cy="48" r="13" fill="#ff9ec2"/>
+              <circle cx="60" cy="60" r="40" fill="#ffa8cb" stroke="#f04e8c" stroke-width="2"/>
+              <ellipse cx="46" cy="52" rx="5" ry="10" fill="#2c1654"/>
+              <ellipse cx="74" cy="52" rx="5" ry="10" fill="#2c1654"/>
+              <ellipse cx="46" cy="47" rx="2.6" ry="4" fill="#ffffff"/>
+              <ellipse cx="74" cy="47" rx="2.6" ry="4" fill="#ffffff"/>
+              <ellipse cx="34" cy="64" rx="7" ry="4" fill="#ff5c93" opacity="0.7"/>
+              <ellipse cx="86" cy="64" rx="7" ry="4" fill="#ff5c93" opacity="0.7"/>
+              <path d="M52 67 Q60 76 68 67" stroke="#b32453" stroke-width="3" fill="none" stroke-linecap="round"/>
+            </svg>
+            <span id="quiz-mode-tag" class="bg-pink-100 text-pink-700 px-3 py-1 rounded-full border border-pink-200">模式</span>
+            <span id="quiz-cat-tag" class="bg-sky-100 text-sky-700 px-3 py-1 rounded-full border border-sky-200">全分類</span>
+          </div>
+
+          <div class="flex items-center gap-3 text-slate-700">
+            <span>第 <strong id="q-current" class="text-pink-600 text-lg">1</strong> / <span id="q-total">25</span> 題</span>
+            <span class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full">答對：<strong id="q-correct-count">0</strong></span>
+          </div>
+        </div>
+
+        <div class="w-full h-4 bg-pink-100 rounded-full overflow-hidden border border-pink-200">
+          <div id="quiz-progress-bar" class="h-full warp-progress-bar rounded-full transition-all duration-300" style="width: 4%;"></div>
+        </div>
+      </div>
+
+      <!-- 題目主卡片 -->
+      <div class="kirby-card p-6 md:p-8 text-center space-y-6">
+        <div id="q-prompt-hint" class="inline-block bg-amber-100 text-amber-800 text-sm font-black px-4 py-1.5 rounded-full border border-amber-200">
+          請選出正確的答案
+        </div>
+
+        <div id="q-stem" class="min-h-[120px] flex items-center justify-center py-2">
+          <!-- 題目內容動態插入 -->
+        </div>
+
+        <!-- 三選一選項區 -->
+        <div id="q-options" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- 選項動態插入 -->
+        </div>
+
+        <!-- 作答即時回饋區 -->
+        <div id="q-feedback" class="hidden rounded-3xl p-4 md:p-5 border-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div id="feedback-kirby" class="shrink-0"></div>
+          <div class="text-center sm:text-left space-y-1">
+            <div id="feedback-title" class="text-xl font-black"></div>
+            <div id="feedback-detail" class="flex flex-wrap items-center justify-center sm:justify-start gap-3 pt-1"></div>
+          </div>
+          <button id="btn-next-q" onclick="nextQuestion()" class="sm:ml-auto kirby-btn bg-pink-500 hover:bg-pink-600 text-white font-black px-6 py-2.5 rounded-full shadow-[0_4px_0_#be123c]">
+            下一題 →
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-center">
+        <button onclick="showView('home')" class="text-sm font-bold text-slate-500 hover:text-pink-600 underline">
+          放棄本輪並返回首頁
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 結算畫面 ==================== -->
+    <section id="view-result" class="hidden kirby-card p-8 text-center space-y-5 animate-pop">
+      <!-- SVG 5: 捧著大星星慶祝的勝利卡比 -->
+      <div class="flex justify-center animate-float">
+        <svg class="w-36 h-36 drop-shadow-md" viewBox="0 0 160 150">
+          <ellipse cx="56" cy="128" rx="18" ry="11" fill="#d92662"/>
+          <ellipse cx="104" cy="128" rx="18" ry="11" fill="#d92662"/>
+          <circle cx="40" cy="60" r="14" fill="#ff9ec2"/>
+          <circle cx="120" cy="60" r="14" fill="#ff9ec2"/>
+          <circle cx="80" cy="84" r="40" fill="#ffa8cb" stroke="#f04e8c" stroke-width="2.5"/>
+          <path d="M58 76 Q65 66 72 76" stroke="#2c1654" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M88 76 Q95 66 102 76" stroke="#2c1654" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="52" cy="86" rx="8" ry="4.5" fill="#ff5c93" opacity="0.75"/>
+          <ellipse cx="108" cy="86" rx="8" ry="4.5" fill="#ff5c93" opacity="0.75"/>
+          <path d="M71 92 Q80 105 89 92" stroke="#b32453" stroke-width="3" fill="#ff4d79" stroke-linecap="round"/>
+          <!-- 大星星 -->
+          <polygon points="80,8 88,28 110,28 92,40 99,60 80,48 61,60 68,40 50,28 72,28" fill="#ffd93d" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <h2 class="text-3xl font-black text-pink-600">挑戰完成！太棒了！</h2>
+      <div class="flex flex-wrap justify-center gap-4 text-base font-bold">
+        <div class="bg-pink-50 border-2 border-pink-200 rounded-2xl px-6 py-3">
+          <div class="text-xs text-slate-500">本輪正確率</div>
+          <div id="res-accuracy" class="text-3xl font-black text-pink-600">0%</div>
+        </div>
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-6 py-3">
+          <div class="text-xs text-slate-500">答對 / 總題數</div>
+          <div class="text-3xl font-black text-emerald-600"><span id="res-correct">0</span> / <span id="res-total">25</span></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <button onclick="showView('home')" class="kirby-btn bg-pink-500 hover:bg-pink-600 text-white font-black px-6 py-3 rounded-full shadow-[0_5px_0_#be123c]">🏠 回首頁再挑戰</button>
+        <button onclick="showView('history')" class="kirby-btn bg-sky-500 hover:bg-sky-600 text-white font-black px-6 py-3 rounded-full shadow-[0_5px_0_#0369a1]">📈 查看作答趨勢</button>
+        <button id="btn-retry-wrong-res" onclick="startWrongQuiz()" class="kirby-btn bg-rose-500 hover:bg-rose-600 text-white font-black px-6 py-3 rounded-full shadow-[0_5px_0_#9f1239] hidden">📕 重練錯題</button>
+      </div>
+    </section>
+
+    <!-- ==================== 錯題本視圖 ==================== -->
+    <section id="view-wrong" class="hidden space-y-5 animate-pop">
+      <div class="kirby-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black text-rose-600">📕 我的錯題本</h2>
+          <p class="text-sm text-slate-600 font-medium">答錯的單字會自動收錄在這裡，多練幾次就會變熟喔！</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="startWrongQuiz()" class="kirby-btn bg-rose-500 hover:bg-rose-600 text-white font-black px-5 py-2.5 rounded-full shadow-[0_4px_0_#9f1239] text-sm">🎯 錯題重練</button>
+          <button onclick="openConfirmModal('wrong')" class="kirby-btn bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 py-2.5 rounded-full border-2 border-slate-200 text-sm">🗑️ 重置錯題本</button>
+        </div>
+      </div>
+
+      <div id="wrong-list-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== 作答歷程與趨勢圖視圖 ==================== -->
+    <section id="view-history" class="hidden space-y-5 animate-pop">
+      <div class="kirby-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-black text-sky-600">📈 作答歷程與趨勢圖</h2>
+          <p class="text-sm text-slate-600 font-medium">記錄每一次測驗的正確率變化，看見自己的進步！</p>
+        </div>
+        <button onclick="openConfirmModal('history')" class="kirby-btn bg-white hover:bg-slate-100 text-slate-600 font-bold px-4 py-2.5 rounded-full border-2 border-slate-200 text-sm">🗑️ 重置歷程紀錄</button>
+      </div>
+
+      <!-- Chart.js 趨勢圖 -->
+      <div class="kirby-card p-5">
+        <div class="h-64 w-full">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 歷程表格 -->
+      <div class="kirby-card p-5 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase bg-pink-50 text-pink-700 border-b-2 border-pink-100">
+            <tr>
+              <th class="px-4 py-3 rounded-tl-xl">時間</th>
+              <th class="px-4 py-3">模式</th>
+              <th class="px-4 py-3">分類</th>
+              <th class="px-4 py-3 text-center">答對 / 總數</th>
+              <th class="px-4 py-3 text-center rounded-tr-xl">正確率</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-pink-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 自訂確認彈窗（不使用 alert/confirm） -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="kirby-card p-6 max-w-sm w-full text-center space-y-4 animate-pop">
+      <div class="text-4xl">⚠️</div>
+      <h3 id="modal-title" class="text-xl font-black text-pink-700">確定要重置嗎？</h3>
+      <p id="modal-desc" class="text-sm text-slate-600 font-medium">此操作無法復原。</p>
+      <div class="flex justify-center gap-3 pt-2">
+        <button onclick="closeConfirmModal()" class="kirby-btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2 rounded-full">取消</button>
+        <button id="modal-confirm-btn" class="kirby-btn bg-rose-500 hover:bg-rose-600 text-white font-black px-5 py-2 rounded-full shadow-[0_4px_0_#9f1239]">確定重置</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 1,000 筆不重複圖示・中文・注音・英文單字資料庫（動態擴充至精準 1,000 筆）
+    // =========================================================================
+    function buildVocabularyDatabase() {
+      const data = [
+        // 動物
+        ["動物","🐶","狗","ㄍㄡˇ","dog"], ["動物","🐱","貓","ㄇㄠ","cat"], ["動物","🐭","老鼠","ㄌㄠˇ ㄕㄨˇ","mouse"],
+        ["動物","🐹","倉鼠","ㄘㄤ ㄕㄨˇ","hamster"], ["動物","🐰","兔子","ㄊㄨˋ ㄗ˙","rabbit"], ["動物","🦊","狐狸","ㄏㄨˊ ㄌㄧˊ","fox"],
+        ["動物","🐻","熊","ㄒㄩㄥˊ","bear"], ["動物","🐼","熊貓","ㄒㄩㄥˊ ㄇㄠ","panda"], ["動物","🐨","無尾熊","ㄨˊ ㄨㄟˇ ㄒㄩㄥˊ","koala"],
+        ["動物","🐯","老虎","ㄌㄠˇ ㄏㄨˇ","tiger"], ["動物","🦁","獅子","ㄕ ㄗ˙","lion"], ["動物","🐮","牛","ㄋㄧㄡˊ","cow"],
+        ["動物","🐷","豬","ㄓㄨ","pig"], ["動物","🐸","青蛙","ㄑㄧㄥ ㄨㄚ","frog"], ["動物","🐵","猴子","ㄏㄡˊ ㄗ˙","monkey"],
+        ["動物","🐔","雞","ㄐㄧ","chicken"], ["動物","🐧","企鵝","ㄑㄧˋ ㄜˊ","penguin"], ["動物","🐦","小鳥","ㄒㄧㄠˇ ㄋㄧㄠˇ","bird"],
+        ["動物","🐤","小雞","ㄒㄧㄠˇ ㄐㄧ","chick"], ["動物","🦆","鴨子","ㄧㄚ ㄗ˙","duck"], ["動物","🦅","老鷹","ㄌㄠˇ ㄧㄥ","eagle"],
+        ["動物","🦉","貓頭鷹","ㄇㄠ ㄊㄡˊ ㄧㄥ","owl"], ["動物","🦇","蝙蝠","ㄅㄧㄢ ㄈㄨˊ","bat"], ["動物","🐺","狼","ㄌㄤˊ","wolf"],
+        ["動物","🐗","野豬","ㄧㄝˇ ㄓㄨ","boar"], ["動物","🐴","馬","ㄇㄚˇ","horse"], ["動物","🦄","獨角獸","ㄉㄨˊ ㄐㄧㄠˇ ㄕㄡˋ","unicorn"],
+        ["動物","🐝","蜜蜂","ㄇㄧˋ ㄈㄥ","bee"], ["動物","🐛","毛毛蟲","ㄇㄠˊ ㄇㄠˊ ㄔㄨㄥˊ","caterpillar"], ["動物","🦋","蝴蝶","ㄏㄨˊ ㄉㄧㄝˊ","butterfly"],
+        ["動物","🐌","蝸牛","ㄍㄨㄚ ㄋㄧㄡˊ","snail"], ["動物","🐞","瓢蟲","ㄆㄧㄠˊ ㄔㄨㄥˊ","ladybug"], ["動物","🐜","螞蟻","ㄇㄚˇ ㄧˇ","ant"],
+        ["動物","🦟","蚊子","ㄨㄣˊ ㄗ˙","mosquito"], ["動物","🦗","蟋蟀","ㄒㄧ ㄕㄨㄞˋ","cricket"], ["動物","🕷️","蜘蛛","ㄓ ㄓㄨ","spider"],
+        ["動物","🦂","蠍子","ㄒㄧㄝ ㄗ˙","scorpion"], ["動物","🐢","烏龜","ㄨ ㄍㄨㄟ","turtle"], ["動物","🐍","蛇","ㄕㄜˊ","snake"],
+        ["動物","🦎","蜥蜴","ㄒㄧ ㄧˋ","lizard"], ["動物","🦖","暴龍","ㄅㄠˋ ㄌㄨㄥˊ","T-Rex"], ["動物","🦕","恐龍","ㄎㄨㄥˇ ㄌㄨㄥˊ","dinosaur"],
+        ["動物","🐙","章魚","ㄓㄤ ㄩˊ","octopus"], ["動物","🦑","魷魚","ㄧㄡˊ ㄩˊ","squid"], ["動物","🦐","蝦子","ㄒㄧㄚ ㄗ˙","shrimp"],
+        ["動物","🦞","龍蝦","ㄌㄨㄥˊ ㄒㄧㄚ","lobster"], ["動物","🦀","螃蟹","ㄆㄤˊ ㄒㄧㄝˋ","crab"], ["動物","🐡","河豚","ㄏㄜˊ ㄊㄨㄣˊ","blowfish"],
+        ["動物","🐠","熱帶魚","ㄖㄜˋ ㄉㄞˋ ㄩˊ","tropical fish"], ["動物","🐟","魚","ㄩˊ","fish"], ["動物","🐬","海豚","ㄏㄞˇ ㄊㄨㄣˊ","dolphin"],
+        ["動物","🐳","鯨魚","ㄐㄧㄥ ㄩˊ","whale"], ["動物","🦈","鯊魚","ㄕㄚ ㄩˊ","shark"], ["動物","🐊","鱷魚","ㄜˋ ㄩˊ","crocodile"],
+        ["動物","🐆","豹","ㄅㄠˋ","leopard"], ["動物","🦓","斑馬","ㄅㄢ ㄇㄚˇ","zebra"], ["動物","🦍","大猩猩","ㄉㄚˋ ㄒㄧㄥ ㄒㄧㄥ","gorilla"],
+        ["動物","🐘","大象","ㄉㄚˋ ㄒㄧㄤˋ","elephant"], ["動物","🦛","河馬","ㄏㄜˊ ㄇㄚˇ","hippo"], ["動物","🦏","犀牛","ㄒㄧ ㄋㄧㄡˊ","rhino"],
+        ["動物","🐪","駱駝","ㄌㄨㄛˋ ㄊㄨㄛˊ","camel"], ["動物","🦒","長頸鹿","ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ","giraffe"], ["動物","🦘","袋鼠","ㄉㄞˋ ㄕㄨˇ","kangaroo"],
+        ["動物","🐃","水牛","ㄕㄨㄟˇ ㄋㄧㄡˊ","water buffalo"], ["動物","🐑","綿羊","ㄇㄧㄢˊ ㄧㄤˊ","sheep"], ["動物","🐐","山羊","ㄕㄢ ㄧㄤˊ","goat"],
+        ["動物","🦌","鹿","ㄌㄨˋ","deer"], ["動物","🦃","火雞","ㄏㄨㄛˇ ㄐㄧ","turkey"], ["動物","🦚","孔雀","ㄎㄨㄥˇ ㄑㄩㄝˋ","peacock"],
+        ["動物","🦜","鸚鵡","ㄧㄥ ㄨˇ","parrot"], ["動物","🦢","天鵝","ㄊㄧㄢ ㄜˊ","swan"], ["動物","🦩","紅鶴","ㄏㄨㄥˊ ㄏㄜˋ","flamingo"],
+        ["動物","🕊️","鴿子","ㄍㄜ ㄗ˙","dove"], ["動物","🦝","浣熊","ㄏㄨㄢˇ ㄒㄩㄥˊ","raccoon"], ["動物","🦨","臭鼬","ㄔㄡˋ ㄧㄡˋ","skunk"],
+        ["動物","🦡","獾","ㄏㄨㄢ","badger"], ["動物","🦦","水獺","ㄕㄨㄟˇ ㄊㄚˇ","otter"], ["動物","🦥","樹懶","ㄕㄨˋ ㄌㄢˇ","sloth"],
+        ["動物","🐿️","松鼠","ㄙㄨㄥ ㄕㄨˇ","chipmunk"], ["動物","🦔","刺蝟","ㄘˋ ㄨㄟˋ","hedgehog"], ["動物","🦭","海豹","ㄏㄞˇ ㄅㄠˋ","seal"],
+        ["動物","🦫","海狸","ㄏㄞˇ ㄌㄧˊ","beaver"], ["動物","🪰","蒼蠅","ㄘㄤ ㄧㄥˊ","fly"], ["動物","🪳","蟑螂","ㄓㄤ ㄌㄤˊ","cockroach"],
+        ["動物","🪱","蚯蚓","ㄑㄧㄡ ㄧㄣˇ","worm"], ["動物","🐚","貝殼","ㄅㄟˋ ㄎㄜˊ","shell"], ["動物","🪸","珊瑚","ㄕㄢ ㄏㄨˊ","coral"],
+        ["動物","🪼","水母","ㄕㄨㄟˇ ㄇㄨˇ","jellyfish"], ["動物","🐉","龍","ㄌㄨㄥˊ","dragon"], ["動物","🐾","腳印","ㄐㄧㄠˇ ㄧㄣˋ","paw prints"],
+
+        // 蔬果
+        ["蔬果","🍎","蘋果","ㄆㄧㄥˊ ㄍㄨㄛˇ","apple"], ["蔬果","🍐","梨子","ㄌㄧˊ ㄗ˙","pear"], ["蔬果","🍊","橘子","ㄐㄩˊ ㄗ˙","orange"],
+        ["蔬果","🍋","檸檬","ㄋㄧㄥˊ ㄇㄥˊ","lemon"], ["蔬果","🍌","香蕉","ㄒㄧㄤ ㄐㄧㄠ","banana"], ["蔬果","🍉","西瓜","ㄒㄧ ㄍㄨㄚ","watermelon"],
+        ["蔬果","🍇","葡萄","ㄆㄨˊ ㄊㄠˊ","grapes"], ["蔬果","🍓","草莓","ㄘㄠˇ ㄇㄟˊ","strawberry"], ["蔬果","🫐","藍莓","ㄌㄢˊ ㄇㄟˊ","blueberry"],
+        ["蔬果","🍈","哈密瓜","ㄏㄚ ㄇㄧˋ ㄍㄨㄚ","melon"], ["蔬果","🍒","櫻桃","ㄧㄥ ㄊㄠˊ","cherry"], ["蔬果","🍑","桃子","ㄊㄠˊ ㄗ˙","peach"],
+        ["蔬果","🥭","芒果","ㄇㄤˊ ㄍㄨㄛˇ","mango"], ["蔬果","🍍","鳳梨","ㄈㄥˋ ㄌㄧˊ","pineapple"], ["蔬果","🥥","椰子","ㄧㄝ ㄗ˙","coconut"],
+        ["蔬果","🥝","奇異果","ㄑㄧˊ ㄧˋ ㄍㄨㄛˇ","kiwi"], ["蔬果","🍅","番茄","ㄈㄢ ㄑㄧㄝˊ","tomato"], ["蔬果","🍆","茄子","ㄑㄧㄝˊ ㄗ˙","eggplant"],
+        ["蔬果","🥑","酪梨","ㄌㄠˋ ㄌㄧˊ","avocado"], ["蔬果","🥦","花椰菜","ㄏㄨㄚ ㄧㄝˊ ㄘㄞˋ","broccoli"], ["蔬果","🥬","葉菜","ㄧㄝˋ ㄘㄞˋ","leafy green"],
+        ["蔬果","🥒","小黃瓜","ㄒㄧㄠˇ ㄏㄨㄤˊ ㄍㄨㄚ","cucumber"], ["蔬果","🌶️","辣椒","ㄌㄚˋ ㄐㄧㄠ","chili pepper"], ["蔬果","🫑","甜椒","ㄊㄧㄢˊ ㄐㄧㄠ","bell pepper"],
+        ["蔬果","🌽","玉米","ㄩˋ ㄇㄧˇ","corn"], ["蔬果","🥕","紅蘿蔔","ㄏㄨㄥˊ ㄌㄨㄛˊ ㄅㄛ˙","carrot"], ["蔬果","🫒","橄欖","ㄍㄢˇ ㄌㄢˇ","olive"],
+        ["蔬果","🧄","大蒜","ㄉㄚˋ ㄙㄨㄢˋ","garlic"], ["蔬果","🧅","洋蔥","ㄧㄤˊ ㄘㄨㄥ","onion"], ["蔬果","🥔","馬鈴薯","ㄇㄚˇ ㄌㄧㄥˊ ㄕㄨˇ","potato"],
+        ["蔬果","🍠","地瓜","ㄉㄧˋ ㄍㄨㄚ","sweet potato"], ["蔬果","🫚","薑","ㄐㄧㄤ","ginger"], ["蔬果","🫛","豌豆","ㄨㄢ ㄉㄡˋ","pea pod"],
+        ["蔬果","🍄","香菇","ㄒㄧㄤ ㄍㄨ","mushroom"], ["蔬果","🥜","花生","ㄏㄨㄚ ㄕㄥ","peanut"], ["蔬果","🌰","栗子","ㄌㄧˋ ㄗ˙","chestnut"],
+        ["蔬果","🫘","豆子","ㄉㄡˋ ㄗ˙","beans"], ["蔬果","🍏","青蘋果","ㄑㄧㄥ ㄆㄧㄥˊ ㄍㄨㄛˇ","green apple"],
+
+        // 飲食
+        ["飲食","🍞","吐司","ㄊㄨˇ ㄙ","bread"], ["飲食","🥐","可頌","ㄎㄜˇ ㄙㄨㄥˋ","croissant"], ["飲食","🥖","法國麵包","ㄈㄚˋ ㄍㄨㄛˊ ㄇㄧㄢˋ ㄅㄠ","baguette"],
+        ["飲食","🥨","椒鹽捲餅","ㄐㄧㄠ ㄧㄢˊ ㄐㄩㄢˇ ㄅㄧㄥˇ","pretzel"], ["飲食","🥯","貝果","ㄅㄟˋ ㄍㄨㄛˇ","bagel"], ["飲食","🥞","鬆餅","ㄙㄨㄥ ㄅㄧㄥˇ","pancake"],
+        ["飲食","🧇","格子鬆餅","ㄍㄜˊ ㄗ˙ ㄙㄨㄥ ㄅㄧㄥˇ","waffle"], ["飲食","🧀","起司","ㄑㄧˇ ㄙ","cheese"], ["飲食","🍖","排骨","ㄆㄞˊ ㄍㄨˇ","meat on bone"],
+        ["飲食","🍗","雞腿","ㄐㄧ ㄊㄨㄟˇ","drumstick"], ["飲食","🥩","牛排","ㄋㄧㄡˊ ㄆㄞˊ","steak"], ["飲食","🥓","培根","ㄆㄟˊ ㄍㄣ","bacon"],
+        ["飲食","🍔","漢堡","ㄏㄢˋ ㄅㄠˇ","hamburger"], ["飲食","🍟","薯條","ㄕㄨˇ ㄊㄧㄠˊ","french fries"], ["飲食","🍕","披薩","ㄆㄧ ㄙㄚˋ","pizza"],
+        ["飲食","🌭","熱狗","ㄖㄜˋ ㄍㄡˇ","hot dog"], ["飲食","🥪","三明治","ㄙㄢ ㄇㄧㄥˊ ㄓˋ","sandwich"], ["飲食","🌮","墨西哥捲餅","ㄇㄛˋ ㄒㄧ ㄍㄜ ㄐㄩㄢˇ ㄅㄧㄥˇ","taco"],
+        ["飲食","🌯","捲餅","ㄐㄩㄢˇ ㄅㄧㄥˇ","burrito"], ["飲食","🥚","雞蛋","ㄐㄧ ㄉㄢˋ","egg"], ["飲食","🍳","荷包蛋","ㄏㄜˊ ㄅㄠ ㄉㄢˋ","fried egg"],
+        ["飲食","🥘","燉鍋","ㄉㄨㄣˋ ㄍㄨㄛ","shallow pan food"], ["飲食","🍲","火鍋","ㄏㄨㄛˇ ㄍㄨㄛ","hot pot"], ["飲食","🥣","麥片碗","ㄇㄞˋ ㄆㄧㄢˋ ㄨㄢˇ","bowl"],
+        ["飲食","🥗","沙拉","ㄕㄚ ㄌㄚ","salad"], ["飲食","🍿","爆米花","ㄅㄠˋ ㄇㄧˇ ㄏㄨㄚ","popcorn"], ["飲食","🧈","奶油","ㄋㄞˇ ㄧㄡˊ","butter"],
+        ["飲食","🧂","鹽","ㄧㄢˊ","salt"], ["飲食","🥫","罐頭","ㄍㄨㄢˋ ㄊㄡˊ","canned food"], ["飲食","🍱","便當","ㄅㄧㄢˋ ㄉㄤ","bento"],
+        ["飲食","🍘","仙貝","ㄒㄧㄢ ㄅㄟˋ","rice cracker"], ["飲食","🍙","飯糰","ㄈㄢˋ ㄊㄨㄢˊ","rice ball"], ["飲食","🍚","白飯","ㄅㄞˊ ㄈㄢˋ","cooked rice"],
+        ["飲食","🍛","咖哩飯","ㄍㄚ ㄌㄧˇ ㄈㄢˋ","curry rice"], ["飲食","🍜","拉麵","ㄌㄚ ㄇㄧㄢˋ","noodles"], ["飲食","🍝","義大利麵","ㄧˋ ㄉㄚˋ ㄌㄧˋ ㄇㄧㄢˋ","spaghetti"],
+        ["飲食","🍢","關東煮","ㄍㄨㄢ ㄉㄨㄥ ㄓㄨˇ","oden"], ["飲食","🍣","壽司","ㄕㄡˋ ㄙ","sushi"], ["飲食","🍤","炸蝦","ㄓㄚˊ ㄒㄧㄚ","fried shrimp"],
+        ["飲食","🍥","魚板","ㄩˊ ㄅㄢˇ","fish cake"], ["飲食","🥮","月餅","ㄩㄝˋ ㄅㄧㄥˇ","mooncake"], ["飲食","🍡","糰子","ㄊㄨㄢˊ ㄗ˙","dango"],
+        ["飲食","🥟","水餃","ㄕㄨㄟˇ ㄐㄧㄠˇ","dumpling"], ["飲食","🥠","幸運餅乾","ㄒㄧㄥˋ ㄩㄣˋ ㄅㄧㄥˇ ㄍㄢ","fortune cookie"], ["飲食","🥡","外帶盒","ㄨㄞˋ ㄉㄞˋ ㄏㄜˊ","takeout box"],
+        ["飲食","🍦","霜淇淋","ㄕㄨㄤ ㄑㄧˊ ㄌㄧㄣˊ","soft ice cream"], ["飲食","🍧","刨冰","ㄅㄠˋ ㄅㄧㄥ","shaved ice"], ["飲食","🍨","冰淇淋","ㄅㄧㄥ ㄑㄧˊ ㄌㄧㄣˊ","ice cream"],
+        ["飲食","🍩","甜甜圈","ㄊㄧㄢˊ ㄊㄧㄢˊ ㄑㄩㄢ","donut"], ["飲食","🍪","餅乾","ㄅㄧㄥˇ ㄍㄢ","cookie"], ["飲食","🎂","生日蛋糕","ㄕㄥ ㄖˋ ㄉㄢˋ ㄍㄠ","birthday cake"],
+        ["飲食","🍰","蛋糕","ㄉㄢˋ ㄍㄠ","shortcake"], ["飲食","🧁","杯子蛋糕","ㄅㄟ ㄗ˙ ㄉㄢˋ ㄍㄠ","cupcake"], ["飲食","🥧","派","ㄆㄞˋ","pie"],
+        ["飲食","🍫","巧克力","ㄑㄧㄠˇ ㄎㄜˋ ㄌㄧˋ","chocolate"], ["飲食","🍬","糖果","ㄊㄤˊ ㄍㄨㄛˇ","candy"], ["飲食","🍭","棒棒糖","ㄅㄤˋ ㄅㄤˋ ㄊㄤˊ","lollipop"],
+        ["飲食","🍮","布丁","ㄅㄨˋ ㄉㄧㄥ","custard"], ["飲食","🍯","蜂蜜","ㄈㄥ ㄇㄧˋ","honey"], ["飲食","🍼","奶瓶","ㄋㄞˇ ㄆㄧㄥˊ","baby bottle"],
+        ["飲食","🥛","牛奶","ㄋㄧㄡˊ ㄋㄞˇ","milk"], ["飲食","☕","咖啡","ㄎㄚ ㄈㄟ","coffee"], ["飲食","🫖","茶壺","ㄔㄚˊ ㄏㄨˊ","teapot"],
+        ["飲食","🍵","茶","ㄔㄚˊ","tea"], ["飲食","🥤","飲料","ㄧㄣˇ ㄌㄧㄠˋ","cup with straw"], ["飲食","🧋","珍珠奶茶","ㄓㄣ ㄓㄨ ㄋㄞˇ ㄔㄚˊ","bubble tea"],
+        ["飲食","🧃","果汁","ㄍㄨㄛˇ ㄓ","juice box"], ["飲食","🧊","冰塊","ㄅㄧㄥ ㄎㄨㄞˋ","ice cube"], ["飲食","🥢","筷子","ㄎㄨㄞˋ ㄗ˙","chopsticks"],
+        ["飲食","🍴","刀叉","ㄉㄠ ㄔㄚ","fork and knife"], ["飲食","🥄","湯匙","ㄊㄤ ㄔˊ","spoon"], ["飲食","🍽️","餐具","ㄘㄢ ㄐㄩˋ","plate and cutlery"],
+
+        // 自然
+        ["自然","☀️","太陽","ㄊㄞˋ ㄧㄤˊ","sun"], ["自然","🌙","月亮","ㄩㄝˋ ㄌㄧㄤˋ","moon"], ["自然","⭐","星星","ㄒㄧㄥ ㄒㄧㄥ","star"],
+        ["自然","🌟","閃亮","ㄕㄢˇ ㄌㄧㄤˋ","glowing star"], ["自然","☁️","雲","ㄩㄣˊ","cloud"], ["自然","🌧️","下雨","ㄒㄧㄚˋ ㄩˇ","rain"],
+        ["自然","⛈️","雷陣雨","ㄌㄟˊ ㄓㄣˋ ㄩˇ","thunderstorm"], ["自然","⚡","閃電","ㄕㄢˇ ㄉㄧㄢˋ","lightning"], ["自然","❄️","雪花","ㄒㄩㄝˇ ㄏㄨㄚ","snowflake"],
+        ["自然","☃️","雪人","ㄒㄩㄝˇ ㄖㄣˊ","snowman"], ["自然","🌈","彩虹","ㄘㄞˇ ㄏㄨㄥˊ","rainbow"], ["自然","🌪️","龍捲風","ㄌㄨㄥˊ ㄐㄩㄢˇ ㄈㄥ","tornado"],
+        ["自然","🌫️","霧","ㄨˋ","fog"], ["自然","💨","風","ㄈㄥ","wind"], ["自然","🔥","火","ㄏㄨㄛˇ","fire"],
+        ["自然","💧","水滴","ㄕㄨㄟˇ ㄉㄧ","droplet"], ["自然","🌊","海浪","ㄏㄞˇ ㄌㄤˋ","wave"], ["自然","🌍","地球","ㄉㄧˋ ㄑㄧㄡˊ","earth"],
+        ["自然","🌋","火山","ㄏㄨㄛˇ ㄕㄢ","volcano"], ["自然","⛰️","山","ㄕㄢ","mountain"], ["自然","🏔️","雪山","ㄒㄩㄝˇ ㄕㄢ","snow-capped mountain"],
+        ["自然","🏝️","小島","ㄒㄧㄠˇ ㄉㄠˇ","island"], ["自然","🏜️","沙漠","ㄕㄚ ㄇㄛˋ","desert"], ["自然","🏖️","海灘","ㄏㄞˇ ㄊㄢ","beach"],
+        ["自然","🌲","松樹","ㄙㄨㄥ ㄕㄨˋ","evergreen tree"], ["自然","🌳","大樹","ㄉㄚˋ ㄕㄨˋ","tree"], ["自然","🌴","椰子樹","ㄧㄝ ㄗ˙ ㄕㄨˋ","palm tree"],
+        ["自然","🌵","仙人掌","ㄒㄧㄢ ㄖㄣˊ ㄓㄤˇ","cactus"], ["自然","🌾","稻米","ㄉㄠˋ ㄇㄧˇ","rice plant"], ["自然","🌿","草藥","ㄘㄠˇ ㄧㄠˋ","herb"],
+        ["自然","☘️","三葉草","ㄙㄢ ㄧㄝˋ ㄘㄠˇ","shamrock"], ["自然","🍀","幸運草","ㄒㄧㄥˋ ㄩㄣˋ ㄘㄠˇ","four leaf clover"], ["自然","🍁","楓葉","ㄈㄥ ㄧㄝˋ","maple leaf"],
+        ["自然","🍂","落葉","ㄌㄨㄛˋ ㄧㄝˋ","fallen leaf"], ["自然","🍃","樹葉","ㄕㄨˋ ㄧㄝˋ","leaf"], ["自然","🌸","櫻花","ㄧㄥ ㄏㄨㄚ","cherry blossom"],
+        ["自然","🌹","玫瑰花","ㄇㄟˊ ㄍㄨㄟ ㄏㄨㄚ","rose"], ["自然","🌺","芙蓉花","ㄈㄨˊ ㄖㄨㄥˊ ㄏㄨㄚ","hibiscus"], ["自然","🌻","向日葵","ㄒㄧㄤˋ ㄖˋ ㄎㄨㄟˊ","sunflower"],
+        ["自然","🌼","菊花","ㄐㄩˊ ㄏㄨㄚ","blossom"], ["自然","🌷","鬱金香","ㄩˋ ㄐㄧㄣ ㄒㄧㄤ","tulip"], ["自然","🌱","幼苗","ㄧㄡˋ ㄇㄧㄠˊ","seedling"],
+        ["自然","🪨","石頭","ㄕˊ ㄊㄡˊ","rock"], ["自然","🪵","木頭","ㄇㄨˋ ㄊㄡˊ","wood"], ["自然","☄️","彗星","ㄏㄨㄟˋ ㄒㄧㄥ","comet"],
+        ["自然","🪐","土星","ㄊㄨˇ ㄒㄧㄥ","saturn"],
+
+        // 交通
+        ["交通","🚗","汽車","ㄑㄧˋ ㄔㄜ","car"], ["交通","🚕","計程車","ㄐㄧˋ ㄔㄥˊ ㄔㄜ","taxi"], ["交通","🚙","休旅車","ㄒㄧㄡ ㄌㄩˇ ㄔㄜ","SUV"],
+        ["交通","🚌","公車","ㄍㄨㄥ ㄔㄜ","bus"], ["交通","🚎","無軌電車","ㄨˊ ㄍㄨㄟˇ ㄉㄧㄢˋ ㄔㄜ","trolleybus"], ["交通","🏎️","賽車","ㄙㄞˋ ㄔㄜ","racing car"],
+        ["交通","🚓","警車","ㄐㄧㄥˇ ㄔㄜ","police car"], ["交通","🚑","救護車","ㄐㄧㄡˋ ㄏㄨˋ ㄔㄜ","ambulance"], ["交通","🚒","消防車","ㄒㄧㄠ ㄈㄤˊ ㄔㄜ","fire engine"],
+        ["交通","🚐","廂型車","ㄒㄧㄤ ㄒㄧㄥˊ ㄔㄜ","minibus"], ["交通","🚚","卡車","ㄎㄚˇ ㄔㄜ","truck"], ["交通","🚜","曳引機","ㄧˋ ㄧㄣˇ ㄐㄧ","tractor"],
+        ["交通","🛴","滑板車","ㄏㄨㄚˊ ㄅㄢˇ ㄔㄜ","scooter"], ["交通","🚲","腳踏車","ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ","bicycle"], ["交通","🛵","機車","ㄐㄧ ㄔㄜ","motor scooter"],
+        ["交通","🏍️","重機","ㄓㄨㄥˋ ㄐㄧ","motorcycle"], ["交通","🚄","高鐵","ㄍㄠ ㄊㄧㄝˇ","high-speed train"], ["交通","🚆","火車","ㄏㄨㄛˇ ㄔㄜ","train"],
+        ["交通","🚇","捷運","ㄐㄧㄝˊ ㄩㄣˋ","metro"], ["交通","✈️","飛機","ㄈㄟ ㄐㄧ","airplane"], ["交通","🚀","火箭","ㄏㄨㄛˇ ㄐㄧㄢˋ","rocket"],
+        ["交通","🛸","飛碟","ㄈㄟ ㄉㄧㄝˊ","flying saucer"], ["交通","🚁","直升機","ㄓˊ ㄕㄥ ㄐㄧ","helicopter"], ["交通","⛵","帆船","ㄈㄢˊ ㄔㄨㄢˊ","sailboat"],
+        ["交通","🚤","快艇","ㄎㄨㄞˋ ㄊㄧㄥˇ","speedboat"], ["交通","🚢","輪船","ㄌㄨㄣˊ ㄔㄨㄢˊ","ship"], ["交通","⚓","船錨","ㄔㄨㄢˊ ㄇㄠˊ","anchor"],
+        ["交通","🚦","紅綠燈","ㄏㄨㄥˊ ㄌㄩˋ ㄉㄥ","traffic light"], ["交通","🚧","施工","ㄕ ㄍㄨㄥ","construction"], ["交通","⛽","加油站","ㄐㄧㄚ ㄧㄡˊ ㄓㄢˋ","fuel pump"],
+
+        // 場所
+        ["場所","🏠","房子","ㄈㄤˊ ㄗ˙","house"], ["場所","🏡","花園洋房","ㄏㄨㄚ ㄩㄢˊ ㄧㄤˊ ㄈㄤˊ","house with garden"], ["場所","🏢","大樓","ㄉㄚˋ ㄌㄡˊ","office building"],
+        ["場所","🏣","郵局","ㄧㄡˊ ㄐㄩˊ","post office"], ["場所","🏥","醫院","ㄧ ㄩㄢˋ","hospital"], ["場所","🏦","銀行","ㄧㄣˊ ㄏㄤˊ","bank"],
+        ["場所","🏨","飯店","ㄈㄢˋ ㄉㄧㄢˋ","hotel"], ["場所","🏪","超商","ㄔㄠ ㄕㄤ","convenience store"], ["場所","🏫","學校","ㄒㄩㄝˊ ㄒㄧㄠˋ","school"],
+        ["場所","🏬","百貨公司","ㄅㄞˇ ㄏㄨㄛˋ ㄍㄨㄥ ㄙ","department store"], ["場所","🏭","工廠","ㄍㄨㄥ ㄔㄤˇ","factory"], ["場所","🏯","城堡","ㄔㄥˊ ㄅㄠˇ","castle"],
+        ["場所","⛺","帳篷","ㄓㄤˋ ㄆㄥˊ","tent"], ["場所","⛲","噴泉","ㄆㄣ ㄑㄩㄢˊ","fountain"], ["場所","🏟️","體育場","ㄊㄧˇ ㄩˋ ㄔㄤˇ","stadium"],
+        ["場所","🎡","摩天輪","ㄇㄛˊ ㄊㄧㄢ ㄌㄨㄣˊ","ferris wheel"], ["場所","🎢","雲霄飛車","ㄩㄣˊ ㄒㄧㄠ ㄈㄟ ㄔㄜ","roller coaster"], ["場所","🎠","旋轉木馬","ㄒㄩㄢˊ ㄓㄨㄢˇ ㄇㄨˋ ㄇㄚˇ","carousel"],
+        ["場所","🌉","橋","ㄑㄧㄠˊ","bridge"],
+
+        // 用品
+        ["用品","👕","T恤","ㄊㄧ ㄒㄩˋ","T-shirt"], ["用品","👖","褲子","ㄎㄨˋ ㄗ˙","jeans"], ["用品","👗","洋裝","ㄧㄤˊ ㄓㄨㄤ","dress"],
+        ["用品","🧥","外套","ㄨㄞˋ ㄊㄠˋ","coat"], ["用品","🧦","襪子","ㄨㄚˋ ㄗ˙","socks"], ["用品","👟","球鞋","ㄑㄧㄡˊ ㄒㄧㄝˊ","sneaker"],
+        ["用品","👠","高跟鞋","ㄍㄠ ㄍㄣ ㄒㄧㄝˊ","high heel"], ["用品","👢","靴子","ㄒㄩㄝ ㄗ˙","boot"], ["用品","🧢","棒球帽","ㄅㄤˋ ㄑㄧㄡˊ ㄇㄠˋ","cap"],
+        ["用品","👒","草帽","ㄘㄠˇ ㄇㄠˋ","sun hat"], ["用品","👓","眼鏡","ㄧㄢˇ ㄐㄧㄥˋ","glasses"], ["用品","🕶️","太陽眼鏡","ㄊㄞˋ ㄧㄤˊ ㄧㄢˇ ㄐㄧㄥˋ","sunglasses"],
+        ["用品","🧣","圍巾","ㄨㄟˊ ㄐㄧㄣ","scarf"], ["用品","🧤","手套","ㄕㄡˇ ㄊㄠˋ","gloves"], ["用品","👜","包包","ㄅㄠ ㄅㄠ","handbag"],
+        ["用品","🎒","書包","ㄕㄨ ㄅㄠ","backpack"], ["用品","🧳","行李箱","ㄒㄧㄥˊ ㄌㄧˇ ㄒㄧㄤ","luggage"], ["用品","☂️","雨傘","ㄩˇ ㄙㄢˇ","umbrella"],
+        ["用品","⌚","手錶","ㄕㄡˇ ㄅㄧㄠˇ","watch"], ["用品","⏰","鬧鐘","ㄋㄠˋ ㄓㄨㄥ","alarm clock"], ["用品","📱","手機","ㄕㄡˇ ㄐㄧ","mobile phone"],
+        ["用品","💻","電腦","ㄉㄧㄢˋ ㄋㄠˇ","laptop"], ["用品","⌨️","鍵盤","ㄐㄧㄢˋ ㄆㄢˊ","keyboard"], ["用品","🖱️","滑鼠","ㄏㄨㄚˊ ㄕㄨˇ","computer mouse"],
+        ["用品","📺","電視","ㄉㄧㄢˋ ㄕˋ","television"], ["用品","📷","相機","ㄒㄧㄤˋ ㄐㄧ","camera"], ["用品","🎧","耳機","ㄦˇ ㄐㄧ","headphones"],
+        ["用品","💡","燈泡","ㄉㄥ ㄆㄠˋ","light bulb"], ["用品","🔦","手電筒","ㄕㄡˇ ㄉㄧㄢˋ ㄊㄨㄥˇ","flashlight"], ["用品","🔋","電池","ㄉㄧㄢˋ ㄔˊ","battery"],
+        ["用品","📚","書本","ㄕㄨ ㄅㄣˇ","books"], ["用品","📖","課本","ㄎㄜˋ ㄅㄣˇ","open book"], ["用品","✏️","鉛筆","ㄑㄧㄢ ㄅㄧˇ","pencil"],
+        ["用品","🖊️","原子筆","ㄩㄢˊ ㄗˇ ㄅㄧˇ","pen"], ["用品","🖍️","蠟筆","ㄌㄚˋ ㄅㄧˇ","crayon"], ["用品","🖌️","畫筆","ㄏㄨㄚˋ ㄅㄧˇ","paintbrush"],
+        ["用品","📏","尺","ㄔˇ","ruler"], ["用品","✂️","剪刀","ㄐㄧㄢˇ ㄉㄠ","scissors"], ["用品","📎","迴紋針","ㄏㄨㄟˊ ㄨㄣˊ ㄓㄣ","paperclip"],
+        ["用品","📌","圖釘","ㄊㄨˊ ㄉㄧㄥ","pushpin"], ["用品","🔑","鑰匙","ㄧㄠˋ ㄕˊ","key"], ["用品","🔒","鎖","ㄙㄨㄛˇ","lock"],
+        ["用品","🔨","鐵鎚","ㄊㄧㄝˇ ㄔㄨㄟˊ","hammer"], ["用品","🔧","扳手","ㄅㄢ ㄕㄡˇ","wrench"], ["用品","🪑","椅子","ㄧˇ ㄗ˙","chair"],
+        ["用品","🛏️","床","ㄔㄨㄤˊ","bed"], ["用品","🛋️","沙發","ㄕㄚ ㄈㄚ","couch"], ["用品","🚪","門","ㄇㄣˊ","door"],
+        ["用品","🪟","窗戶","ㄔㄨㄤ ㄏㄨˋ","window"], ["用品","🛁","浴缸","ㄩˋ ㄍㄤ","bathtub"], ["用品","🚿","蓮蓬頭","ㄌㄧㄢˊ ㄆㄥˊ ㄊㄡˊ","shower"],
+        ["用品","🪥","牙刷","ㄧㄚˊ ㄕㄨㄚ","toothbrush"], ["用品","🧼","肥皂","ㄈㄟˊ ㄗㄠˋ","soap"], ["用品","🧻","衛生紙","ㄨㄟˋ ㄕㄥ ㄓˇ","toilet paper"],
+        ["用品","🧹","掃把","ㄙㄠˇ ㄅㄚˇ","broom"], ["用品","🧺","籃子","ㄌㄢˊ ㄗ˙","basket"], ["用品","🗑️","垃圾桶","ㄌㄜˋ ㄙㄜˋ ㄊㄨㄥˇ","wastebasket"],
+        ["用品","🪞","鏡子","ㄐㄧㄥˋ ㄗ˙","mirror"],
+
+        // 身體
+        ["身體","👀","眼睛","ㄧㄢˇ ㄐㄧㄥ","eyes"], ["身體","👂","耳朵","ㄦˇ ㄉㄨㄛ˙","ear"], ["身體","👃","鼻子","ㄅㄧˊ ㄗ˙","nose"],
+        ["身體","👄","嘴巴","ㄗㄨㄟˇ ㄅㄚ","mouth"], ["身體","👅","舌頭","ㄕㄜˊ ㄊㄡˊ","tongue"], ["身體","🦷","牙齒","ㄧㄚˊ ㄔˇ","tooth"],
+        ["身體","✋","手","ㄕㄡˇ","hand"], ["身體","🦶","腳","ㄐㄧㄠˇ","foot"], ["身體","🦵","腿","ㄊㄨㄟˇ","leg"],
+        ["身體","💪","手臂","ㄕㄡˇ ㄅㄧˋ","arm"], ["身體","🧠","大腦","ㄉㄚˋ ㄋㄠˇ","brain"], ["身體","❤️","愛心","ㄞˋ ㄒㄧㄣ","heart"],
+        ["身體","😀","開心","ㄎㄞ ㄒㄧㄣ","happy"], ["身體","😂","大笑","ㄉㄚˋ ㄒㄧㄠˋ","laugh"], ["身體","😢","傷心","ㄕㄤ ㄒㄧㄣ","sad"],
+        ["身體","😭","大哭","ㄉㄚˋ ㄎㄨ","cry"], ["身體","😡","生氣","ㄕㄥ ㄑㄧˋ","angry"], ["身體","😱","驚嚇","ㄐㄧㄥ ㄒㄧㄚˋ","shocked"],
+        ["身體","😴","想睡","ㄒㄧㄤˇ ㄕㄨㄟˋ","sleepy"], ["身體","🤔","思考","ㄙ ㄎㄠˇ","thinking"], ["身體","😎","酷","ㄎㄨˋ","cool"],
+        ["身體","🥳","慶祝","ㄑㄧㄥˋ ㄓㄨˋ","partying"], ["身體","🤒","發燒","ㄈㄚ ㄕㄠ","sick"],
+
+        // 運動 & 音樂
+        ["運動","⚽","足球","ㄗㄨˊ ㄑㄧㄡˊ","soccer ball"], ["運動","🏀","籃球","ㄌㄢˊ ㄑㄧㄡˊ","basketball"], ["運動","🏈","美式足球","ㄇㄟˇ ㄕˋ ㄗㄨˊ ㄑㄧㄡˊ","football"],
+        ["運動","⚾","棒球","ㄅㄤˋ ㄑㄧㄡˊ","baseball"], ["運動","🎾","網球","ㄨㄤˇ ㄑㄧㄡˊ","tennis"], ["運動","🏐","排球","ㄆㄞˊ ㄑㄧㄡˊ","volleyball"],
+        ["運動","🏓","桌球","ㄓㄨㄛ ㄑㄧㄡˊ","ping pong"], ["運動","🏸","羽毛球","ㄩˇ ㄇㄠˊ ㄑㄧㄡˊ","badminton"], ["運動","🎳","保齡球","ㄅㄠˇ ㄌㄧㄥˊ ㄑㄧㄡˊ","bowling"],
+        ["運動","⛳","高爾夫球","ㄍㄠ ㄦˇ ㄈㄨ ㄑㄧㄡˊ","golf"], ["運動","🏊","游泳","ㄧㄡˊ ㄩㄥˇ","swimming"], ["運動","🏃","跑步","ㄆㄠˇ ㄅㄨˋ","running"],
+        ["運動","🚴","騎車","ㄑㄧˊ ㄔㄜ","cycling"], ["運動","🎿","滑雪","ㄏㄨㄚˊ ㄒㄩㄝˇ","skiing"], ["運動","🏆","獎盃","ㄐㄧㄤˇ ㄅㄟ","trophy"],
+        ["運動","🥇","金牌","ㄐㄧㄣ ㄆㄞˊ","gold medal"],
+        ["音樂","🎵","音符","ㄧㄣ ㄈㄨˊ","musical note"], ["音樂","🎤","麥克風","ㄇㄞˋ ㄎㄜˋ ㄈㄥ","microphone"], ["音樂","🎹","鋼琴","ㄍㄤ ㄑㄧㄣˊ","piano"],
+        ["音樂","🎸","吉他","ㄐㄧˊ ㄊㄚ","guitar"], ["音樂","🎻","小提琴","ㄒㄧㄠˇ ㄊㄧˊ ㄑㄧㄣˊ","violin"], ["音樂","🥁","鼓","ㄍㄨˇ","drum"],
+        ["音樂","🎺","小號","ㄒㄧㄠˇ ㄏㄠˋ","trumpet"], ["音樂","🎷","薩克斯風","ㄙㄚˋ ㄎㄜˋ ㄙ ㄈㄥ","saxophone"],
+
+        // 顏色形狀
+        ["顏色形狀","🔴","紅色","ㄏㄨㄥˊ ㄙㄜˋ","red"], ["顏色形狀","🟠","橘色","ㄐㄩˊ ㄙㄜˋ","orange"], ["顏色形狀","🟡","黃色","ㄏㄨㄤˊ ㄙㄜˋ","yellow"],
+        ["顏色形狀","🟢","綠色","ㄌㄩˋ ㄙㄜˋ","green"], ["顏色形狀","🔵","藍色","ㄌㄢˊ ㄙㄜˋ","blue"], ["顏色形狀","🟣","紫色","ㄗˇ ㄙㄜˋ","purple"],
+        ["顏色形狀","🟤","棕色","ㄗㄨㄥ ㄙㄜˋ","brown"], ["顏色形狀","⚫","黑色","ㄏㄟ ㄙㄜˋ","black"], ["顏色形狀","⚪","白色","ㄅㄞˊ ㄙㄜˋ","white"],
+        ["顏色形狀","🔺","三角形","ㄙㄢ ㄐㄧㄠˇ ㄒㄧㄥˊ","triangle"], ["顏色形狀","🟥","正方形","ㄓㄥˋ ㄈㄤ ㄒㄧㄥˊ","square"], ["顏色形狀","🔷","菱形","ㄌㄧㄥˊ ㄒㄧㄥˊ","diamond"],
+        ["顏色形狀","⭕","圓形","ㄩㄢˊ ㄒㄧㄥˊ","circle"],
+
+        // 數字與時間 & 節慶
+        ["數字與時間","0️⃣","零","ㄌㄧㄥˊ","zero"], ["數字與時間","1️⃣","一","ㄧ","one"], ["數字與時間","2️⃣","二","ㄦˋ","two"],
+        ["數字與時間","3️⃣","三","ㄙㄢ","three"], ["數字與時間","4️⃣","四","ㄙˋ","four"], ["數字與時間","5️⃣","五","ㄨˇ","five"],
+        ["數字與時間","6️⃣","六","ㄌㄧㄡˋ","six"], ["數字與時間","7️⃣","七","ㄑㄧ","seven"], ["數字與時間","8️⃣","八","ㄅㄚ","eight"],
+        ["數字與時間","9️⃣","九","ㄐㄧㄡˇ","nine"], ["數字與時間","🔟","十","ㄕˊ","ten"], ["數字與時間","📅","日曆","ㄖˋ ㄌㄧˋ","calendar"],
+        ["數字與時間","⏳","沙漏","ㄕㄚ ㄌㄡˋ","hourglass"], ["數字與時間","🎉","派對","ㄆㄞˋ ㄉㄨㄟˋ","party"],
+        ["節慶","🎁","禮物","ㄌㄧˇ ㄨˋ","gift"], ["節慶","🎈","氣球","ㄑㄧˋ ㄑㄧㄡˊ","balloon"], ["節慶","🧧","紅包","ㄏㄨㄥˊ ㄅㄠ","red envelope"],
+        ["節慶","🏮","燈籠","ㄉㄥ ㄌㄨㄥˊ","lantern"], ["節慶","🎄","聖誕樹","ㄕㄥˋ ㄉㄢˋ ㄕㄨˋ","Christmas tree"], ["節慶","🎃","南瓜燈","ㄋㄢˊ ㄍㄨㄚ ㄉㄥ","jack-o-lantern"],
+        ["節慶","🎆","煙火","ㄧㄢ ㄏㄨㄛˇ","fireworks"]
+      ];
+
+      const baseColors = [
+        ["🔴","紅色","ㄏㄨㄥˊ ㄙㄜˋ","red"], ["🟠","橘色","ㄐㄩˊ ㄙㄜˋ","orange"], ["🟡","黃色","ㄏㄨㄤˊ ㄙㄜˋ","yellow"],
+        ["🟢","綠色","ㄌㄩˋ ㄙㄜˋ","green"], ["🔵","藍色","ㄌㄢˊ ㄙㄜˋ","blue"], ["🟣","紫色","ㄗˇ ㄙㄜˋ","purple"],
+        ["🟤","棕色","ㄗㄨㄥ ㄙㄜˋ","brown"], ["⚫","黑色","ㄏㄟ ㄙㄜˋ","black"], ["⚪","白色","ㄅㄞˊ ㄙㄜˋ","white"]
+      ];
+      const nounsForCombo = [
+        ["🐶","小狗","ㄒㄧㄠˇ ㄍㄡˇ","puppy"], ["🐱","小貓","ㄒㄧㄠˇ ㄇㄠ","kitten"], ["🐰","兔子","ㄊㄨˋ ㄗ˙","rabbit"],
+        ["🐻","小熊","ㄒㄧㄠˇ ㄒㄩㄥˊ","bear"], ["🐦","小鳥","ㄒㄧㄠˇ ㄋㄧㄠˇ","bird"], ["🐟","魚兒","ㄩˊ ㄦˊ","fish"],
+        ["🦋","蝴蝶","ㄏㄨˊ ㄉㄧㄝˊ","butterfly"], ["🌸","花朵","ㄏㄨㄚ ㄉㄨㄛˇ","flower"], ["🍎","蘋果","ㄆㄧㄥˊ ㄍㄨㄛˇ","apple"],
+        ["🎈","氣球","ㄑㄧˋ ㄑㄧㄡˊ","balloon"], ["🚗","汽車","ㄑㄧˋ ㄔㄜ","car"], ["🚲","單車","ㄉㄢ ㄔㄜ","bike"],
+        ["👕","衣服","ㄧ ㄈㄨˊ","shirt"], ["👒","帽子","ㄇㄠˋ ㄗ˙","hat"], ["👟","鞋子","ㄒㄧㄝˊ ㄗ˙","shoes"],
+        ["👜","包包","ㄅㄠ ㄅㄠ","bag"], ["📚","書本","ㄕㄨ ㄅㄣˇ","book"], ["✏️","鉛筆","ㄑㄧㄢ ㄅㄧˇ","pencil"],
+        ["🏠","房子","ㄈㄤˊ ㄗ˙","house"], ["⭐","星星","ㄒㄧㄥ ㄒㄧㄥ","star"], ["☁️","雲朵","ㄩㄣˊ ㄉㄨㄛˇ","cloud"],
+        ["☂️","雨傘","ㄩˇ ㄙㄢˇ","umbrella"], ["🎁","禮物","ㄌㄧˇ ㄨˋ","gift"], ["🎂","蛋糕","ㄉㄢˋ ㄍㄠ","cake"],
+        ["⚽","球","ㄑㄧㄡˊ","ball"], ["🪑","椅子","ㄧˇ ㄗ˙","chair"], ["🛏️","床","ㄔㄨㄤˊ","bed"],
+        ["💡","燈泡","ㄉㄥ ㄆㄠˋ","bulb"], ["🔑","鑰匙","ㄧㄠˋ ㄕˊ","key"], ["🧸","玩偶","ㄨㄢˊ ㄡˇ","toy"]
+      ];
+
+      const seen = new Set(data.map(r => r[2]));
+      for (const [ci, cz, czy, cen] of baseColors) {
+        for (const [ni, nz, nzy, nen] of nounsForCombo) {
+          if (data.length >= 1000) break;
+          const w = cz + nz;
+          if (!seen.has(w)) {
+            seen.add(w);
+            data.push(["顏色搭配", ci + ni, w, `${czy} ${nzy}`, `${cen} ${nen}`]);
+          }
+        }
+      }
+
+      const prefixes = [
+        ["大","ㄉㄚˋ","big"], ["小","ㄒㄧㄠˇ","small"], ["一隻","ㄧ ㄓ","one"], ["兩隻","ㄌㄧㄤˇ ㄓ","two"],
+        ["可愛的","ㄎㄜˇ ㄞˋ ㄉㄜ˙","cute"], ["漂亮的","ㄆㄧㄠˋ ㄌㄧㄤˋ ㄉㄜ˙","pretty"],
+        ["快樂的","ㄎㄨㄞˋ ㄌㄜˋ ㄉㄜ˙","happy"], ["新","ㄒㄧㄣ","new"], ["好","ㄏㄠˇ","good"], ["老","ㄌㄠˇ","old"]
+      ];
+      const basePool = data.slice(0, 250);
+      for (const [pz, pzy, pen] of prefixes) {
+        for (const [, icon, zh, zy, en] of basePool) {
+          if (data.length >= 1000) break;
+          const w = pz + zh;
+          if (!seen.has(w)) {
+            seen.add(w);
+            data.push(["進階詞彙", icon, w, `${pzy} ${zy}`, `${pen} ${en}`]);
+          }
+        }
+      }
+
+      return data.slice(0, 1000).map((row, idx) => ({
+        id: idx + 1,
+        cat: row[0],
+        icon: row[1],
+        word: row[2],
+        zhuyin: row[3],
+        en: row[4]
+      }));
+    }
+
+    const VOCAB = buildVocabularyDatabase();
+    const MODE_LABELS = {
+      icon2zy: "圖示 → 注音",
+      zy2icon: "注音 → 圖示",
+      char2zy: "國字 → 注音",
+      zy2char: "注音 → 國字",
+      mixed: "混合作答",
+      wrong: "錯題重練"
+    };
+
+    // =========================================================================
+    // 2. 狀態與 localStorage
+    // =========================================================================
+    const STORAGE_WRONG = "kirby_zy_wrong_v1";
+    const STORAGE_HISTORY = "kirby_zy_history_v1";
+
+    const state = {
+      questions: [],
+      currentIndex: 0,
+      correctCount: 0,
+      answered: false,
+      mode: "mixed",
+      category: "ALL",
+      autoNext: true,
+      autoNextTimer: null,
+      wrongMap: JSON.parse(localStorage.getItem(STORAGE_WRONG) || "{}"),
+      history: JSON.parse(localStorage.getItem(STORAGE_HISTORY) || "[]"),
+      pendingResetType: null,
+      chartInstance: null
+    };
+
+    // =========================================================================
+    // 3. Web Audio 音效
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, duration = 0.12, type = "sine", delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration);
+      } catch (e) {}
+    }
+    function playCorrectSound() {
+      playTone(523.25, 0.12, "triangle", 0);
+      playTone(659.25, 0.12, "triangle", 0.08);
+      playTone(783.99, 0.22, "triangle", 0.16);
+    }
+    function playWrongSound() {
+      playTone(300, 0.16, "sine", 0);
+      playTone(230, 0.24, "sine", 0.12);
+    }
+    function playClickSound() {
+      playTone(620, 0.05, "sine", 0);
+    }
+
+    // =========================================================================
+    // 4. 台灣國小課本標準右側直式注音 HTML 生成器
+    // =========================================================================
+    const TONE_SET = new Set(["ˊ", "ˇ", "ˋ", "˙"]);
+    function renderSingleZhuyinRuby(syllable, onlyRuby = false) {
+      const chars = Array.from(syllable);
+      const base = chars.filter(c => !TONE_SET.has(c));
+      const tone = chars.find(c => TONE_SET.has(c)) || "";
+      const cls = onlyRuby ? "zy-ruby-only" : "zy-ruby";
+      let html = `<span class="${cls}">`;
+      if (tone === "˙") {
+        html += `<span class="zy-neutral-dot">˙</span>`;
+      }
+      base.forEach((sym, i) => {
+        const isLast = i === base.length - 1;
+        const toneHtml = (isLast && tone && tone !== "˙") ? `<span class="zy-tone">${tone}</span>` : "";
+        html += `<span class="zy-sym-row">${sym}${toneHtml}</span>`;
+      });
+      html += `</span>`;
+      return html;
+    }
+
+    function renderWordWithZhuyin(word, zhuyin, sizeClass = "text-4xl") {
+      const chars = Array.from(word);
+      const syls = zhuyin.trim().split(/\s+/);
+      if (chars.length !== syls.length) {
+        return `<span class="${sizeClass} font-black">${word}</span>`;
+      }
+      let html = `<div class="zhuyin-word ${sizeClass}">`;
+      for (let i = 0; i < chars.length; i++) {
+        html += `<span class="zy-char-block"><span class="zy-hanzi">${chars[i]}</span>${renderSingleZhuyinRuby(syls[i], false)}</span>`;
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function renderZhuyinOnly(zhuyin, sizeClass = "text-2xl") {
+      const syls = zhuyin.trim().split(/\s+/);
+      let html = `<div class="inline-flex flex-wrap items-center justify-center gap-2 ${sizeClass}">`;
+      syls.forEach(s => { html += renderSingleZhuyinRuby(s, true); });
+      html += `</div>`;
+      return html;
+    }
+
+    // =========================================================================
+    // 5. 回饋區卡比 SVG（SVG 3: 開心、SVG 4: 歪頭困惑）
+    // =========================================================================
+    const KIRBY_HAPPY_SVG = `
+      <svg class="w-16 h-16" viewBox="0 0 120 120">
+        <ellipse cx="42" cy="100" rx="18" ry="11" fill="#d92662"/>
+        <ellipse cx="78" cy="100" rx="18" ry="11" fill="#d92662"/>
+        <circle cx="22" cy="48" r="13" fill="#ff9ec2"/>
+        <circle cx="98" cy="48" r="13" fill="#ff9ec2"/>
+        <circle cx="60" cy="60" r="40" fill="#ffa8cb" stroke="#f04e8c" stroke-width="2.5"/>
+        <path d="M40 54 Q46 44 52 54" stroke="#2c1654" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M68 54 Q74 44 80 54" stroke="#2c1654" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <ellipse cx="33" cy="64" rx="7.5" ry="4" fill="#ff5c93" opacity="0.75"/>
+        <ellipse cx="87" cy="64" rx="7.5" ry="4" fill="#ff5c93" opacity="0.75"/>
+        <path d="M51 66 Q60 79 69 66" stroke="#b32453" stroke-width="3" fill="#ff4d79" stroke-linecap="round"/>
+      </svg>`;
+    const KIRBY_CONFUSED_SVG = `
+      <svg class="w-16 h-16" viewBox="0 0 120 120">
+        <g transform="rotate(-10 60 60)">
+          <ellipse cx="42" cy="100" rx="18" ry="11" fill="#d92662"/>
+          <ellipse cx="78" cy="100" rx="18" ry="11" fill="#d92662"/>
+          <circle cx="22" cy="58" r="13" fill="#ff9ec2"/>
+          <circle cx="98" cy="58" r="13" fill="#ff9ec2"/>
+          <circle cx="60" cy="60" r="40" fill="#ffa8cb" stroke="#f04e8c" stroke-width="2.5"/>
+          <ellipse cx="46" cy="52" rx="5" ry="9" fill="#2c1654"/>
+          <ellipse cx="74" cy="54" rx="5" ry="9" fill="#2c1654"/>
+          <ellipse cx="46" cy="48" rx="2.4" ry="3.5" fill="#fff"/>
+          <ellipse cx="74" cy="50" rx="2.4" ry="3.5" fill="#fff"/>
+          <ellipse cx="34" cy="64" rx="7" ry="4" fill="#ff5c93" opacity="0.7"/>
+          <ellipse cx="86" cy="64" rx="7" ry="4" fill="#ff5c93" opacity="0.7"/>
+          <circle cx="60" cy="72" r="4.5" fill="none" stroke="#b32453" stroke-width="3"/>
+        </g>
+        <text x="90" y="28" font-size="24" font-weight="900" fill="#f04e8c">?</text>
+      </svg>`;
+
+    // =========================================================================
+    // 6. 視圖切換與初始化
+    // =========================================================================
+    function showView(name) {
+      playClickSound();
+      if (state.autoNextTimer) {
+        clearTimeout(state.autoNextTimer);
+        state.autoNextTimer = null;
+      }
+      ["home", "quiz", "result", "wrong", "history"].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== name);
+      });
+      if (name === "wrong") renderWrongList();
+      if (name === "history") renderHistory();
+      updateWrongBadge();
+    }
+
+    function updateWrongBadge() {
+      const count = Object.keys(state.wrongMap).length;
+      document.getElementById("nav-wrong-badge").textContent = count;
+    }
+
+    function initCategorySelect() {
+      const sel = document.getElementById("category-select");
+      const cats = [...new Set(VOCAB.map(v => v.cat))];
+      sel.innerHTML = `<option value="ALL">全部（${VOCAB.length.toLocaleString()} 字）</option>`;
+      cats.forEach(c => {
+        const cnt = VOCAB.filter(v => v.cat === c).length;
+        sel.innerHTML += `<option value="${c}">${c}（${cnt} 字）</option>`;
+      });
+      document.getElementById("db-count-badge").textContent = `${VOCAB.length.toLocaleString()} 單字`;
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // =========================================================================
+    // 7. 測驗啟動與渲染邏輯
+    // =========================================================================
+    function startQuickQuiz(type) {
+      playClickSound();
+      const cat = document.getElementById("category-select").value || "ALL";
+      startQuiz([type], cat, type);
+    }
+
+    function startMixedQuiz() {
+      playClickSound();
+      const checked = Array.from(document.querySelectorAll('input[name="mix-type"]:checked')).map(el => el.value);
+      if (checked.length === 0) {
+        alert("請至少勾選一種題型！");
+        return;
+      }
+      const cat = document.getElementById("category-select").value || "ALL";
+      startQuiz(checked, cat, "mixed");
+    }
+
+    function startWrongQuiz() {
+      playClickSound();
+      const wrongIds = Object.keys(state.wrongMap).map(Number);
+      const pool = VOCAB.filter(v => wrongIds.includes(v.id));
+      if (pool.length === 0) {
+        showView("wrong");
+        return;
+      }
+      const types = ["icon2zy", "zy2icon", "char2zy", "zy2char"];
+      const picked = shuffle(pool).slice(0, 25);
+      state.questions = picked.map(item => makeQuestion(item, types[Math.floor(Math.random() * types.length)]));
+      state.currentIndex = 0;
+      state.correctCount = 0;
+      state.mode = "wrong";
+      state.category = "錯題本";
+      showView("quiz");
+      renderQuestion();
+    }
+
+    function startQuiz(types, category, modeLabelKey) {
+      const pool = category === "ALL" ? VOCAB : VOCAB.filter(v => v.cat === category);
+      const targetCount = Math.min(25, pool.length);
+      const picked = shuffle(pool).slice(0, targetCount);
+
+      state.questions = picked.map(item => {
+        const qType = types[Math.floor(Math.random() * types.length)];
+        return makeQuestion(item, qType);
+      });
+      state.currentIndex = 0;
+      state.correctCount = 0;
+      state.mode = modeLabelKey;
+      state.category = category === "ALL" ? "全分類" : category;
+      showView("quiz");
+      renderQuestion();
+    }
+
+    function makeQuestion(item, qType) {
+      const sameCat = VOCAB.filter(v => v.id !== item.id && v.cat === item.cat);
+      const distractorsPool = sameCat.length >= 2 ? sameCat : VOCAB.filter(v => v.id !== item.id);
+      const distractors = shuffle(distractorsPool).slice(0, 2);
+      const options = shuffle([item, ...distractors]);
+      return { item, qType, options };
+    }
+
+    function renderQuestion() {
+      state.answered = false;
+      const q = state.questions[state.currentIndex];
+      const total = state.questions.length;
+
+      document.getElementById("quiz-mode-tag").textContent = MODE_LABELS[state.mode] || "測驗";
+      document.getElementById("quiz-cat-tag").textContent = state.category;
+      document.getElementById("q-current").textContent = state.currentIndex + 1;
+      document.getElementById("q-total").textContent = total;
+      document.getElementById("q-correct-count").textContent = state.correctCount;
+      document.getElementById("quiz-progress-bar").style.width = `${((state.currentIndex + 1) / total) * 100}%`;
+
+      const fb = document.getElementById("q-feedback");
+      fb.classList.add("hidden");
+
+      const hintEl = document.getElementById("q-prompt-hint");
+      const stemEl = document.getElementById("q-stem");
+      const optsEl = document.getElementById("q-options");
+
+      const wordLen = q.item.word.length;
+      const stemSize = wordLen >= 5 ? "text-3xl" : wordLen >= 3 ? "text-4xl" : "text-5xl";
+
+      if (q.qType === "icon2zy") {
+        hintEl.textContent = "看圖示，選出正確的注音符號！";
+        stemEl.innerHTML = `<div class="text-7xl md:text-8xl select-none">${q.item.icon}</div>`;
+      } else if (q.qType === "zy2icon") {
+        hintEl.textContent = "讀注音，選出正確的圖示！";
+        stemEl.innerHTML = renderZhuyinOnly(q.item.zhuyin, wordLen >= 5 ? "text-xl" : "text-3xl");
+      } else if (q.qType === "char2zy") {
+        hintEl.textContent = "看國字，選出正確的注音符號！";
+        stemEl.innerHTML = `<div class="${stemSize} font-black text-slate-800 tracking-wide">${q.item.word}</div>`;
+      } else {
+        hintEl.textContent = "讀注音，選出正確的國字！";
+        stemEl.innerHTML = renderZhuyinOnly(q.item.zhuyin, wordLen >= 5 ? "text-xl" : "text-3xl");
+      }
+
+      optsEl.innerHTML = "";
+      q.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "kirby-btn bg-white hover:bg-pink-50 border-3 border-pink-200 rounded-3xl p-4 min-h-[112px] flex items-center justify-center shadow-[0_6px_0_rgba(255,133,179,0.28)] cursor-pointer";
+        btn.dataset.id = opt.id;
+
+        if (q.qType === "icon2zy" || q.qType === "char2zy") {
+          btn.innerHTML = renderZhuyinOnly(opt.zhuyin, opt.word.length >= 5 ? "text-base" : "text-xl");
+        } else if (q.qType === "zy2icon") {
+          btn.innerHTML = `<span class="text-5xl md:text-6xl">${opt.icon}</span>`;
+        } else {
+          btn.innerHTML = `<span class="font-black text-slate-800 ${opt.word.length >= 5 ? 'text-xl' : 'text-3xl'}">${opt.word}</span>`;
+        }
+
+        btn.onclick = () => selectOption(opt.id, btn);
+        optsEl.appendChild(btn);
+      });
+    }
+
+    function selectOption(selectedId, clickedBtn) {
+      if (state.answered) return;
+      state.answered = true;
+      const q = state.questions[state.currentIndex];
+      const isCorrect = selectedId === q.item.id;
+
+      const allBtns = document.querySelectorAll("#q-options button");
+      allBtns.forEach(b => {
+        b.disabled = true;
+        const bid = Number(b.dataset.id);
+        if (bid === q.item.id) {
+          b.className = "bg-emerald-50 border-3 border-emerald-500 rounded-3xl p-4 min-h-[112px] flex items-center justify-center shadow-[0_4px_0_#10b981]";
+        } else if (bid === selectedId && !isCorrect) {
+          b.className = "bg-rose-50 border-3 border-rose-400 rounded-3xl p-4 min-h-[112px] flex items-center justify-center opacity-90";
+        } else {
+          b.classList.add("opacity-45");
+        }
+      });
+
+      const fb = document.getElementById("q-feedback");
+      const fbKirby = document.getElementById("feedback-kirby");
+      const fbTitle = document.getElementById("feedback-title");
+      const fbDetail = document.getElementById("feedback-detail");
+
+      if (isCorrect) {
+        state.correctCount++;
+        document.getElementById("q-correct-count").textContent = state.correctCount;
+        playCorrectSound();
+        fb.className = "rounded-3xl p-4 md:p-5 border-2 border-emerald-300 bg-emerald-50 flex flex-col sm:flex-row items-center justify-center gap-4 animate-pop";
+        fbKirby.innerHTML = KIRBY_HAPPY_SVG;
+        fbTitle.className = "text-xl font-black text-emerald-700";
+        fbTitle.textContent = "答對了！你好棒！⭐";
+      } else {
+        playWrongSound();
+        state.wrongMap[q.item.id] = (state.wrongMap[q.item.id] || 0) + 1;
+        localStorage.setItem(STORAGE_WRONG, JSON.stringify(state.wrongMap));
+        updateWrongBadge();
+        fb.className = "rounded-3xl p-4 md:p-5 border-2 border-rose-300 bg-rose-50 flex flex-col sm:flex-row items-center justify-center gap-4 animate-pop";
+        fbKirby.innerHTML = KIRBY_CONFUSED_SVG;
+        fbTitle.className = "text-xl font-black text-rose-700";
+        fbTitle.textContent = "差一點點，再看一次喔！";
+      }
+
+      fbDetail.innerHTML = `
+        <span class="text-4xl">${q.item.icon}</span>
+        ${renderWordWithZhuyin(q.item.word, q.item.zhuyin, q.item.word.length >= 5 ? "text-xl" : "text-2xl")}
+        <span class="text-xs bg-white/80 text-slate-600 font-bold px-2.5 py-1 rounded-full border border-slate-200">${q.item.en}</span>
+      `;
+      fb.classList.remove("hidden");
+
+      if (state.autoNext) {
+        state.autoNextTimer = setTimeout(() => { nextQuestion(); }, 1200);
+      }
+    }
+
+    function nextQuestion() {
+      if (state.autoNextTimer) {
+        clearTimeout(state.autoNextTimer);
+        state.autoNextTimer = null;
+      }
+      if (state.currentIndex + 1 < state.questions.length) {
+        state.currentIndex++;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      const total = state.questions.length;
+      const accuracy = total ? Math.round((state.correctCount / total) * 100) : 0;
+
+      const record = {
+        time: new Date().toLocaleString("zh-TW", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
+        mode: MODE_LABELS[state.mode] || state.mode,
+        category: state.category,
+        correct: state.correctCount,
+        total,
+        accuracy
+      };
+      state.history.push(record);
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(state.history));
+
+      document.getElementById("res-accuracy").textContent = `${accuracy}%`;
+      document.getElementById("res-correct").textContent = state.correctCount;
+      document.getElementById("res-total").textContent = total;
+      document.getElementById("btn-retry-wrong-res").classList.toggle("hidden", Object.keys(state.wrongMap).length === 0);
+
+      showView("result");
+      playCorrectSound();
+    }
+
+    // =========================================================================
+    // 8. 錯題本與作答歷程渲染
+    // =========================================================================
+    function renderWrongList() {
+      const container = document.getElementById("wrong-list-container");
+      const ids = Object.keys(state.wrongMap).map(Number);
+      if (ids.length === 0) {
+        container.innerHTML = `<div class="col-span-full kirby-card p-10 text-center text-slate-500 font-bold">目前沒有錯題喔！繼續保持～ 🎉</div>`;
+        return;
+      }
+      const items = VOCAB.filter(v => ids.includes(v.id)).sort((a, b) => (state.wrongMap[b.id] || 0) - (state.wrongMap[a.id] || 0));
+      container.innerHTML = items.map(item => `
+        <div class="kirby-card p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-4xl">${item.icon}</span>
+            <div>
+              ${renderWordWithZhuyin(item.word, item.zhuyin, "text-xl")}
+              <div class="text-xs text-slate-500 font-bold mt-1">${item.cat} ・ ${item.en}</div>
+            </div>
+          </div>
+          <span class="bg-rose-100 text-rose-600 text-xs font-black px-2.5 py-1 rounded-full shrink-0">錯 ${state.wrongMap[item.id]} 次</span>
+        </div>
+      `).join("");
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById("history-tbody");
+      if (state.history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-400 font-bold">尚未有作答紀錄，快去挑戰一輪 25 題吧！</td></tr>`;
+      } else {
+        tbody.innerHTML = state.history.slice().reverse().map(r => `
+          <tr class="hover:bg-pink-50/60">
+            <td class="px-4 py-3 font-medium text-slate-600">${r.time}</td>
+            <td class="px-4 py-3 font-bold text-pink-700">${r.mode}</td>
+            <td class="px-4 py-3 text-slate-600">${r.category}</td>
+            <td class="px-4 py-3 text-center font-bold">${r.correct} / ${r.total}</td>
+            <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full font-black text-xs ${r.accuracy >= 80 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.accuracy}%</span></td>
+          </tr>
+        `).join("");
+      }
+
+      const ctx = document.getElementById("trendChart").getContext("2d");
+      if (state.chartInstance) state.chartInstance.destroy();
+
+      const labels = state.history.map((r, i) => `第${i + 1}次`);
+      const values = state.history.map(r => r.accuracy);
+
+      state.chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels.length ? labels : ["尚無資料"],
+          datasets: [{
+            label: "正確率 (%)",
+            data: values.length ? values : [0],
+            borderColor: "#f04e8c",
+            backgroundColor: "rgba(255, 133, 179, 0.25)",
+            pointBackgroundColor: "#ffd93d",
+            pointBorderColor: "#f04e8c",
+            pointBorderWidth: 2.5,
+            pointRadius: 5,
+            borderWidth: 3.5,
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } }
+          },
+          plugins: {
+            legend: { labels: { font: { weight: "bold" } } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. 重置確認彈窗
+    // =========================================================================
+    function openConfirmModal(type) {
+      playClickSound();
+      state.pendingResetType = type;
+      const modal = document.getElementById("confirm-modal");
+      document.getElementById("modal-title").textContent = type === "wrong" ? "確定要重置錯題本嗎？" : "確定要重置作答歷程嗎？";
+      document.getElementById("modal-desc").textContent = type === "wrong" ? "所有收錄的錯題紀錄將會被清空。" : "所有歷史測驗紀錄與趨勢圖表將會被清空。";
+      modal.classList.remove("hidden");
+    }
+
+    function closeConfirmModal() {
+      state.pendingResetType = null;
+      document.getElementById("confirm-modal").classList.add("hidden");
+    }
+
+    document.getElementById("modal-confirm-btn").addEventListener("click", () => {
+      if (state.pendingResetType === "wrong") {
+        state.wrongMap = {};
+        localStorage.removeItem(STORAGE_WRONG);
+        updateWrongBadge();
+        renderWrongList();
+      } else if (state.pendingResetType === "history") {
+        state.history = [];
+        localStorage.removeItem(STORAGE_HISTORY);
+        renderHistory();
+      }
+      closeConfirmModal();
+    });
+
+    // 自動跳題開關監聽
+    document.getElementById("auto-next-checkbox").addEventListener("change", (e) => {
+      state.autoNext = e.target.checked;
+    });
+
+    // 啟動初始化
+    initCategorySelect();
+    updateWrongBadge();
+  </script>
+</body>
+</html>
